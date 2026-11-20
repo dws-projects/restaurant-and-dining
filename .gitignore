@@ -1,0 +1,5 @@
+node_modules/
+server/data/
+*.tmp
+*.corrupt-*
+.DS_Store

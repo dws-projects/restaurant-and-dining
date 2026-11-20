@@ -1,0 +1,25 @@
+{
+  "name": "dineora",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dineora: table reservation and in-seat ordering for restaurants (React + Express, data saved in a JSON file)",
+  "scripts": {
+    "setup": "npm install && npm --prefix client install",
+    "dev": "concurrently -n api,web -c yellow,cyan \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "start": "node server/index.js",
+    "test": "node server/smoke-test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.22.3"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  }
+}
