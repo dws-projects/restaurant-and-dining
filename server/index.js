@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { RESTAURANT, TABLES, SLOTS, STAFF, MENU, DEMO_OTP, DEPOSIT, BANNERS } from './seed.js';
+import { RESTAURANT, TABLES, AREAS, SLOTS, STAFF, MENU, DEMO_OTP, DEPOSIT, BANNERS, OFFERS, REWARDS } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -27,6 +27,7 @@ const fresh = () => ({
   orders: [],
   reviews: [],
   visits: {},
+  wallets: {},
   sessions: {},
   counters: { oid: 1001, bid: 2001 },
 });
@@ -134,12 +135,33 @@ const safeEq = (a, b) => {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 
-// Same billing rules as the original prototype: coupon, 5% service charge (dine-in), 5% GST.
-function totals(sub, coupon) {
-  const disc = String(coupon || '').trim().toUpperCase() === 'WELCOME10' ? Math.round(sub * 0.1) : 0;
+/* ---------- billing: coupons, vouchers and reward points ---------- */
+const wallet = (uid) => (db.wallets[uid] = db.wallets[uid] || { points: 0, vouchers: [] });
+const liveVouchers = (w) => w.vouchers.filter((v) => !v.used && v.exp > Date.now());
+const walletView = (uid) => {
+  const w = wallet(uid);
+  return { points: w.points, vouchers: liveVouchers(w) };
+};
+// A coupon is either a public one (OFFERS) or a single-use voucher in the customer's own wallet.
+const findOffer = (code, w) => {
+  const c = String(code || '').trim().toUpperCase();
+  if (!c) return null;
+  return OFFERS.find((o) => o.code === c) || liveVouchers(w).find((v) => v.code === c) || null;
+};
+const discOf = (o, sub) => {
+  if (!o || sub < o.min) return 0;
+  const raw = o.type === 'pct' ? Math.round((sub * o.value) / 100) : o.value;
+  return Math.min(raw, o.max || Infinity, sub);
+};
+// Bill: coupon, 5% service charge (dine-in), 5% GST, then reward points (1 point = Rs 1, capped at maxRedeemPct of the bill).
+function totals(sub, offer, pointsAvail, usePts) {
+  const disc = discOf(offer, sub);
   const svc = Math.round(sub * 0.05);
   const tax = Math.round((sub - disc + svc) * 0.05);
-  return { sub, disc, svc, tax, del: 0, total: sub - disc + svc + tax };
+  const gross = sub - disc + svc + tax;
+  const cap = Math.floor((gross * REWARDS.maxRedeemPct) / 100 / REWARDS.pointValue);
+  const pts = usePts ? Math.max(0, Math.min(pointsAvail, cap)) : 0;
+  return { sub, disc, cpn: disc && offer ? offer.code : '', svc, tax, del: 0, pts, total: gross - pts * REWARDS.pointValue };
 }
 
 // Very small brute-force guard for logins (in memory).
@@ -186,7 +208,7 @@ app.use(express.json({ limit: '50kb' }));
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 app.get('/api/config', (req, res) => {
-  res.json({ restaurant: RESTAURANT, tables: TABLES, slots: SLOTS, deposit: DEPOSIT, today: today(), menu: menuList(), banners: bannerMap() });
+  res.json({ restaurant: RESTAURANT, tables: TABLES, areas: AREAS, offers: OFFERS, rewards: REWARDS, slots: SLOTS, deposit: DEPOSIT, today: today(), menu: menuList(), banners: bannerMap() });
 });
 
 /* ---------- auth ---------- */
@@ -243,6 +265,7 @@ app.get('/api/state', auth, (req, res) => {
     orders: staff ? db.orders : db.orders.filter((o) => o.u === u.id),
     reviews: u.role === 'a' ? db.reviews : [],
     visits: db.visits[u.id] || 0,
+    wallet: u.role === 'c' ? walletView(u.id) : null,
   });
 });
 
@@ -310,6 +333,7 @@ app.patch('/api/reservations/:id', auth, (req, res) => {
 /* ---------- orders ---------- */
 app.post('/api/orders', auth, need('c'), (req, res) => {
   const { items, coupon, pay } = req.body;
+  const usePts = !!req.body.usePoints;
   const note = String(req.body.note || '').trim().slice(0, 200);
   const b = db.reservations.find(
     (x) => x.u === req.user.id && ['Arrived', 'Seated'].includes(x.st) && (!req.body.bk || x.id === req.body.bk),
@@ -332,7 +356,12 @@ app.post('/api/orders', auth, need('c'), (req, res) => {
     prep = Math.max(prep, m.t);
   }
 
-  const T = totals(sub, coupon);
+  const w = wallet(req.user.id);
+  const offer = findOffer(coupon, w);
+  if (String(coupon || '').trim() && !offer) return bad(res, 'This coupon is not valid or was already used.');
+  if (offer && sub < offer.min) return bad(res, `${offer.code} needs a bill of ₹${offer.min} or more.`);
+  if (usePts && w.points < 1) return bad(res, 'You have no reward points to use.');
+  const T = totals(sub, offer, w.points, usePts);
   const firstOrder = !db.orders.some((o) => o.bk === b.id);
   T.dep = firstOrder ? Math.min(b.dep, T.total) : 0; // deposit is adjusted once per booking
 
@@ -353,15 +382,19 @@ app.post('/api/orders', auth, need('c'), (req, res) => {
     st: 'Placed',
     eta: [lo, lo + 10],
     delayed: 0,
+    earn: Math.floor(T.total / REWARDS.earnPer), // points are credited after feedback
     rev: null,
     ref: '',
     day: today(),
     ts: Date.now(),
   };
+  // spend what was used now; a voucher works only once
+  if (T.pts) w.points -= T.pts;
+  if (offer && offer.from) offer.used = 1;
   db.orders.unshift(order);
   b.st = 'Seated';
   save();
-  res.status(201).json({ order, reservation: b });
+  res.status(201).json({ order, reservation: b, wallet: walletView(req.user.id) });
 });
 
 const ORDER_NEXT = { Placed: 'Accepted', Accepted: 'Preparing', Preparing: 'Ready', Ready: 'Completed' };
@@ -404,8 +437,24 @@ app.post('/api/orders/:id/review', auth, need('c'), (req, res) => {
   const b = db.reservations.find((x) => x.id === o.bk);
   if (b) b.st = 'Completed';
   db.visits[req.user.id] = (db.visits[req.user.id] || 0) + 1;
+
+  // feedback reward: the order's points + bonus points + a voucher for the next visit
+  const w = wallet(req.user.id);
+  const fv = REWARDS.feedbackVoucher;
+  const voucher = {
+    code: 'FB' + crypto.randomBytes(3).toString('hex').toUpperCase(),
+    title: `₹${fv.value} off your next order`,
+    desc: `On orders of ₹${fv.min} or more`,
+    type: fv.type, value: fv.value, min: fv.min,
+    exp: Date.now() + fv.days * 24 * 3600 * 1000,
+    used: 0, from: 'feedback',
+  };
+  const points = (o.earn || 0) + REWARDS.feedbackPoints;
+  w.points += points;
+  w.vouchers.push(voucher);
+  o.reward = { points, voucher: voucher.code };
   save();
-  res.json({ ok: true });
+  res.json({ ok: true, reward: { points, voucher } });
 });
 
 /* ---------- admin ---------- */

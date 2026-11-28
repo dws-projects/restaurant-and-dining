@@ -33,7 +33,7 @@ export function bannerBg(cfg, name, overlay) {
 export function LogoImg({ kind = 'mark', alt = 'Dineora' }) {
   const { cfg } = useApp();
   const name = kind === 'full' ? 'logo-full' : 'logo-mark';
-  const src = (cfg.banners && cfg.banners[name]) || (kind === 'full' ? '/logo-full.jpg' : '/logo-mark.jpg');
+  const src = (cfg.banners && cfg.banners[name]) || (kind === 'full' ? '/logo-full.png' : '/logo-mark.png');
   return <img src={src} alt={alt} />;
 }
 
@@ -56,9 +56,10 @@ export function Bill({ T }) {
   return (
     <div className="tot">
       <div><span>Subtotal</span><span>{fmt(T.sub)}</span></div>
-      {!!T.disc && <div><span>Coupon WELCOME10</span><span>−{fmt(T.disc)}</span></div>}
+      {!!T.disc && <div><span>Coupon {T.cpn || 'WELCOME10'}</span><span>−{fmt(T.disc)}</span></div>}
       {!!T.svc && <div><span>Service charge 5%</span><span>{fmt(T.svc)}</span></div>}
       <div><span>GST 5%</span><span>{fmt(T.tax)}</span></div>
+      {!!T.pts && <div><span>Reward points ({T.pts})</span><span>−{fmt(T.pts)}</span></div>}
       <div className="t"><span>Total</span><span>{fmt(T.total)}</span></div>
       {!!T.dep && (
         <>
@@ -111,7 +112,7 @@ export function DesktopNav() {
         <button className="dcart" onClick={() => go('cart')}>
           <Icon n="cart" s={20} />
           <span>Cart</span>
-          {cartCount ? <i>{cartCount}</i> : null}
+          {cartCount ? <i key={cartCount}>{cartCount}</i> : null}
         </button>
       </div>
     </div>
@@ -126,8 +127,8 @@ export function BottomNav() {
       {items.map((x) =>
         x[0] === 'cart' ? (
           <button key="cart" className="cb" onClick={() => go('cart')} aria-label="Cart">
-            <Icon n="cart" s={26} />
-            {cartCount ? <i>{cartCount}</i> : null}
+            <Icon n="cart" s={27} />
+            {cartCount ? <i key={cartCount}>{cartCount}</i> : null}
           </button>
         ) : (
           <button key={x[0]} className={S.cs === x[0] ? 'on' : ''} onClick={() => go(x[0])}>
@@ -156,10 +157,10 @@ export function CartBar() {
 }
 
 /* Top bar with a back button */
-export function TopBar({ title, back, sub }) {
+export function TopBar({ title, back, sub, wide }) {
   const { go } = useApp();
   return (
-    <div className="wrap n">
+    <div className={'wrap' + (wide ? '' : ' n')}>
       <div className="tbr">
         <button className="ib" onClick={() => go(back)} aria-label="Back"><Icon n="back" /></button>
         <div>
@@ -244,3 +245,19 @@ export function CartPanel() {
 }
 
 export { isLive };
+
+/* Voucher / coupon ticket. `action` is an optional button node. */
+export function Ticket({ o, action, mine }) {
+  const big = o.type === 'pct' ? o.value + '%' : '₹' + o.value;
+  return (
+    <div className={'vt2' + (mine ? ' mine' : '')}>
+      <div className="vtl"><b>{big}</b><small>OFF</small></div>
+      <div className="vtr">
+        <b>{o.title}</b>
+        <span className="mut">{o.desc}{mine && o.exp ? ` · valid ${Math.max(1, Math.ceil((o.exp - Date.now()) / 86400000))} days` : ''}</span>
+        <code>{o.code}</code>
+      </div>
+      {action}
+    </div>
+  );
+}

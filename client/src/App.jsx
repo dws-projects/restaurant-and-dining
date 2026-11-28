@@ -9,13 +9,19 @@ const CUSTOMER = { home: Home, menu: Menu, book: Book, tables: Tables, ok: Ok, c
 const STAFF = { k: Kitchen, f: Desk, a: Admin };
 
 function Screen() {
-  const { user, booting, S, toastState } = useApp();
+  const { user, booting, S, toastState, cartCount } = useApp();
   const last = useRef('');
 
   // the customer layout uses a body class in the stylesheet
   useEffect(() => {
-    document.body.className = user && user.role === 'c' ? 'cx' : '';
-  }, [user]);
+    const nav = user && user.role === 'c' && ['home', 'menu', 'profile'].includes(S.cs);
+    const cls = [];
+    if (user && user.role === 'c') cls.push('cx');
+    if (nav) cls.push('nv');
+    if (nav && cartCount && S.cs !== 'profile') cls.push('cartbar');
+    if (user && user.role === 'c' && ['cart', 'paid', 'fb'].includes(S.cs)) cls.push('hasbar');
+    document.body.className = cls.join(' ');
+  }, [user, S.cs, cartCount]);
 
   // scroll to top when the screen changes
   const key = (user ? user.role : 'x') + S.cs;

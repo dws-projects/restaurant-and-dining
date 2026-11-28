@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { api } from '../api.js';
 import { fmt, tl, ORD, TL, TD, isLive } from '../util.js';
-import { Art, Tag, Stars, Bill, MobileHeader, DesktopNav, BottomNav, CartBar, TopBar, MenuCard, CartPanel, Slot, LogoImg, bannerBg } from '../components/Parts.jsx';
+import { Art, Tag, Stars, Bill, Ticket, MobileHeader, DesktopNav, BottomNav, CartBar, TopBar, MenuCard, CartPanel, Slot, LogoImg, bannerBg } from '../components/Parts.jsx';
 import Icon from '../components/Icon.jsx';
+import Stage3D from '../components/Stage3D.jsx';
 
 const lines = (o, mi) => o.items.map((i) => mi(i.id).n + ' × ' + i.q).join(', ');
 
@@ -68,9 +69,9 @@ export function Home() {
 
         <h2 className="sec">Offers for you</h2>
         <div className="of">
-          <div className="oc o1" style={offerBg[0]}><b>10% off your bill</b><span>Use code WELCOME10 at checkout.</span><button className="b" onClick={() => go('menu')}>Order now</button></div>
+          <div className="oc o1" style={offerBg[0]}><b>10% off your bill</b><span>Use code WELCOME10 at billing. Up to ₹150 off.</span><button className="b" onClick={() => go('menu')}>Order now</button></div>
           <div className="oc o2" style={offerBg[1]}><b>₹100 deposit, fully adjusted</b><span>Reserve a table and pay only the rest after your meal.</span><button className="b gold" onClick={() => go('book')}>Reserve</button></div>
-          <div className="oc o3" style={offerBg[2]}><b>Dineora Rewards</b><span>Earn 1 point on every ₹10 you spend.</span><button className="b gold" onClick={() => toast('You joined Dineora Rewards!')}>Join now</button></div>
+          <div className="oc o3" style={offerBg[2]}><b>Dineora Rewards</b><span>Earn 1 point on every ₹10. Redeem points and vouchers at billing.</span><button className="b gold" onClick={() => go('profile')}>My rewards</button></div>
         </div>
 
         <div className="row sech">
@@ -182,7 +183,7 @@ export function Book() {
   return (
     <>
       <DesktopNav />
-      <TopBar title="Reserve a table" back="home" sub={`${R.n} · ${R.a}`} />
+      <TopBar wide title="Reserve a table" back="home" sub={`${R.n} · ${R.a}`} />
       <div className="wrap pg">
         <div className="bk">
           <div className="stack">
@@ -249,34 +250,51 @@ export function Book() {
 }
 
 /* ============================== TABLES ============================== */
-function TableSvg({ cap, id }) {
-  const r = cap > 4 ? 30 : cap > 2 ? 24 : 18;
-  const q = r + 13;
-  const chairs = [];
+// Top-down plan: wooden floor, cloth, plates, candle and cushioned chairs
+function TableSvg({ cap }) {
+  const sq = cap <= 2;
+  const r = sq ? 17 : cap > 6 ? 31 : cap > 4 ? 27 : 22;
+  const q = r + (sq ? 14 : 13);
+  const parts = [];
+  const plates = [];
   for (let i = 0; i < cap; i++) {
-    const a = (i / cap) * 6.283 - 1.571;
-    chairs.push(<circle key={i} cx={(50 + q * Math.cos(a)).toFixed(1)} cy={(50 + q * Math.sin(a)).toFixed(1)} r="6.5" className="ch" />);
+    const a = (i / cap) * 6.2832 - 1.5708 + (cap === 2 ? 1.5708 : 0);
+    const cx = 50 + q * Math.cos(a);
+    const cy = 50 + q * Math.sin(a);
+    parts.push(
+      <g key={i} transform={`translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${((a * 180) / Math.PI + 90).toFixed(1)})`}>
+        <rect x="-6.5" y="-5" width="13" height="11" rx="4" className="ch" />
+        <rect x="-6.5" y="-7" width="13" height="3.4" rx="1.7" className="chb" />
+      </g>,
+    );
+    plates.push(
+      <g key={'p' + i}>
+        <circle cx={(50 + r * 0.62 * Math.cos(a)).toFixed(1)} cy={(50 + r * 0.62 * Math.sin(a)).toFixed(1)} r="4.4" className="pl" />
+        <circle cx={(50 + r * 0.62 * Math.cos(a)).toFixed(1)} cy={(50 + r * 0.62 * Math.sin(a)).toFixed(1)} r="2.4" className="pl2" />
+      </g>,
+    );
   }
   return (
-    <svg viewBox="0 0 100 100" width="92" height="92" aria-hidden="true">
-      {chairs}
-      <circle cx="50" cy="50" r={r} className="tbl" />
-      <text x="50" y="55" textAnchor="middle" className="tx">{id}</text>
+    <svg viewBox="0 0 100 100" width="104" height="104" aria-hidden="true">
+      {parts}
+      {sq ? <rect x={50 - r + 2} y={50 - r + 3} width={r * 2} height={r * 2} rx="5" fill="#000" opacity=".22" /> : <circle cx="52" cy="53" r={r} fill="#000" opacity=".22" />}
+      {sq ? <rect x={50 - r} y={50 - r} width={r * 2} height={r * 2} rx="5" fill="url(#dwood)" /> : <circle cx="50" cy="50" r={r} fill="url(#dwood)" />}
+      {sq ? <rect x={50 - r + 3} y={50 - r + 3} width={r * 2 - 6} height={r * 2 - 6} rx="3" className="cloth" /> : <circle cx="50" cy="50" r={r - 3.5} className="cloth" />}
+      {plates}
+      <circle cx="50" cy="50" r="7" fill="url(#dglow)" />
+      <circle cx="50" cy="50" r="2.6" fill="#f1b84b" />
     </svg>
   );
 }
 
-export function Tables() {
-  const { S, set, dates, cfg, book, busy } = useApp();
+const useBooked = (date, time) => {
   const [booked, setBooked] = useState([]);
-  const d = dates.find((x) => x.v === S.rd);
-
   // which tables are already taken for the chosen date and time
   useEffect(() => {
     let live = true;
     const load = () =>
       api
-        .get(`/availability?date=${S.rd}&time=${S.rt}`)
+        .get(`/availability?date=${date}&time=${time}`)
         .then((r) => live && setBooked(r.booked))
         .catch(() => {});
     load();
@@ -285,42 +303,141 @@ export function Tables() {
       live = false;
       clearInterval(id);
     };
-  }, [S.rd, S.rt]);
+  }, [date, time]);
+  return booked;
+};
+
+export function Tables() {
+  const { S, set, dates, cfg, book, busy, toast } = useApp();
+  const booked = useBooked(S.rd, S.rt);
+  const d = dates.find((x) => x.v === S.rd);
+  const stageRef = useRef(null);
+  const [mode, setMode] = useState('3d');
+  const [failed, setFailed] = useState(false);
+  const cur = cfg.tables.find((t) => t[0] === S.rtb);
+  const [area, setArea] = useState(cur ? cur[2] : 'in');
+  const areaName = (k) => (cfg.areas.find((a) => a[0] === k) || [k, k])[1];
+  const stat = (t) => (booked.includes(t[0]) ? 'busy' : t[1] < S.rg ? 'small' : 'free');
+  const freeIn = (k) => cfg.tables.filter((t) => t[2] === k && stat(t) === 'free').length;
+  const inArea = cfg.tables.filter((t) => t[2] === area);
+  const showPlan = mode === 'plan' || failed;
 
   // if the table the person selected just got taken, clear it
   useEffect(() => {
-    if (S.rtb && booked.includes(S.rtb)) set('rtb', '');
+    if (S.rtb && booked.includes(S.rtb)) {
+      set('rtb', '');
+      toast('Table ' + S.rtb + ' was just booked by someone else. Please pick another.');
+    }
   }, [booked]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // guests increased past the selected table: clear it
+  useEffect(() => {
+    if (cur && cur[1] < S.rg) set('rtb', '');
+  }, [S.rg]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onPick = (id, s) => {
+    if (s === 'busy') return toast(`Table ${id} is booked at ${tl(S.rt)}. Try another table or time.`);
+    set('rtb', S.rtb === id ? '' : id);
+  };
+  const choose = (t) => {
+    setArea(t[2]);
+    set('rtb', t[0]);
+  };
+  const freeAll = cfg.tables.filter((t) => stat(t) === 'free');
 
   return (
     <>
       <DesktopNav />
-      <TopBar title="Pick your table" back="book" sub={`${d.w}, ${d.n} ${d.m} · ${tl(S.rt)} · ${S.rg} guests`} />
-      <div className="wrap n pg">
-        <div className="lgd">
-          <span><i style={{ background: 'var(--ok)', opacity: 0.4 }}></i>Available</span>
-          <span><i style={{ background: 'var(--ok)' }}></i>Selected</span>
-          <span><i style={{ background: 'var(--line)' }}></i>Booked or too small</span>
+      <TopBar wide title="Pick your table" back="book" sub={`${d.w}, ${d.n} ${d.m} · ${tl(S.rt)} · ${S.rg} guests`} />
+      <div className="wrap pg">
+        <div className="tsg">
+          <div className="tmain">
+            <div className="row tctl">
+              <div className="seg tarea" role="tablist" aria-label="Seating area">
+                {cfg.areas.map((a) => (
+                  <button key={a[0]} role="tab" aria-selected={area === a[0]} className={area === a[0] ? 'on' : ''} onClick={() => setArea(a[0])}>
+                    {a[1]}<small>{freeIn(a[0])} free</small>
+                  </button>
+                ))}
+              </div>
+              {!failed && (
+                <div className="seg vmode" aria-label="View">
+                  <button className={mode === '3d' ? 'on' : ''} onClick={() => setMode('3d')}><Icon n="cube" s={16} />3D</button>
+                  <button className={mode === 'plan' ? 'on' : ''} onClick={() => setMode('plan')}><Icon n="plan" s={16} />Plan</button>
+                </div>
+              )}
+            </div>
+
+            {/* the 3D scene stays mounted while the Plan is shown, so switching back is instant */}
+            {!failed && (
+              <div style={{ display: showPlan ? 'none' : 'block' }}>
+                <Stage3D ref={stageRef} tables={cfg.tables} area={area} booked={booked} guests={S.rg} sel={S.rtb} onPick={onPick} onFail={() => setFailed(true)} />
+              </div>
+            )}
+            {showPlan && (
+              <>
+                {failed && <p className="mut" style={{ marginBottom: 8 }}>The 3D view is not available on this device, so here is the floor plan.</p>}
+                <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+                  <defs>
+                    <linearGradient id="dwood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#b98150" /><stop offset="1" stopColor="#7a4a26" /></linearGradient>
+                    <radialGradient id="dglow"><stop offset="0" stopColor="#ffd27a" stopOpacity=".95" /><stop offset="1" stopColor="#ffb84a" stopOpacity="0" /></radialGradient>
+                  </defs>
+                </svg>
+                <div className="floor">
+                  {inArea.map((t) => {
+                    const s = stat(t);
+                    return (
+                      <button key={t[0]} className={'tt ' + (S.rtb === t[0] ? 'sel' : s)} disabled={s === 'small'} onClick={() => onPick(t[0], s)} aria-pressed={S.rtb === t[0]} aria-label={`Table ${t[0]}, ${t[1]} seats, ${s === 'busy' ? 'booked' : s === 'small' ? 'too small' : 'available'}`}>
+                        <TableSvg cap={t[1]} />
+                        <b>{t[0]}</b>
+                        <small>{s === 'busy' ? 'Booked' : s === 'small' ? 'Too small' : S.rtb === t[0] ? 'Selected' : t[1] + ' seats'}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+            <div className="lgd">
+              <span><i style={{ background: '#7fb069' }}></i>Available</span>
+              <span><i style={{ background: '#d4a24c' }}></i>Selected</span>
+              <span><i style={{ background: '#c0392b' }}></i>Booked</span>
+              <span><i style={{ background: '#9a9a9a' }}></i>Too small</span>
+            </div>
+          </div>
+
+          <aside className="card tside">
+            <h3>{S.rtb ? `Table ${S.rtb}` : 'Select a table'}</h3>
+            {cur ? (
+              <dl className="dl">
+                <div><dt>Area</dt><dd>{areaName(cur[2])}</dd></div>
+                <div><dt>Seats</dt><dd>{cur[1]}</dd></div>
+                <div><dt>When</dt><dd>{d.w}, {d.n} {d.m} · {tl(S.rt)}</dd></div>
+                <div><dt>Deposit</dt><dd>₹{cfg.deposit}</dd></div>
+              </dl>
+            ) : (
+              <p className="mut">Tap a green table in the {failed || mode === 'plan' ? 'plan' : '3D view'}, or pick one below.</p>
+            )}
+            <div className="qp">
+              <small className="mut">Available for {S.rg} {S.rg > 1 ? 'guests' : 'guest'}</small>
+              <div className="chips">
+                {freeAll.length ? (
+                  freeAll.map((t) => (
+                    <button key={t[0]} className={'chip' + (S.rtb === t[0] ? ' on' : '')} onClick={() => choose(t)}>{t[0]} · {t[1]}</button>
+                  ))
+                ) : (
+                  <span className="mut">No tables free at this time. Try another time.</span>
+                )}
+              </div>
+            </div>
+            <p className="mut" style={{ marginTop: 10 }}>A refundable ₹{cfg.deposit} deposit confirms your booking. It is deducted from your final bill.</p>
+            <button className="b wide dtn" onClick={book} disabled={!S.rtb || busy}>Pay ₹{cfg.deposit} and confirm</button>
+          </aside>
         </div>
-        <div className="floor">
-          {cfg.tables.map((t) => {
-            const bk = booked.includes(t[0]);
-            const sm = t[1] < S.rg;
-            const off = bk || sm;
-            return (
-              <button key={t[0]} className={'tt' + (S.rtb === t[0] ? ' sel' : '') + (off ? ' off' : '')} disabled={off} onClick={() => set('rtb', t[0])} aria-label={`Table ${t[0]}, ${t[1]} seats`}>
-                <TableSvg cap={t[1]} id={t[0]} />
-                <small>{bk ? 'Booked' : sm ? 'Too small' : t[1] + ' seats'}</small>
-              </button>
-            );
-          })}
-        </div>
-        <p className="mut">A refundable ₹100 deposit confirms your booking. It is deducted from your final bill.</p>
       </div>
-      <div className="bar">
-        <div className="wrap n">
-          <div><b>{S.rtb ? 'Table ' + S.rtb : 'No table selected'}</b><div className="mut">Deposit ₹100</div></div>
-          <button className="b" onClick={book} disabled={!S.rtb || busy}>Pay ₹100 and confirm</button>
+      <div className="bar mo">
+        <div className="wrap">
+          <div><b>{S.rtb ? 'Table ' + S.rtb : 'No table selected'}</b><div className="mut">{cur ? areaName(cur[2]) : 'Tap a green table'}</div></div>
+          <button className="b" onClick={book} disabled={!S.rtb || busy}>Pay ₹{cfg.deposit} &amp; confirm</button>
         </div>
       </div>
     </>
@@ -390,8 +507,63 @@ export function Ok() {
 }
 
 /* ============================== CART ============================== */
+
+/* Coupons, vouchers and reward points at billing */
+function Offers() {
+  const { S, set, T, offer, wallet, cfg, applyCoupon, removeCoupon } = useApp();
+  const list = [...wallet.vouchers.map((v) => ({ ...v, mine: 1 })), ...cfg.offers];
+  const rw = cfg.rewards;
+  return (
+    <div className="card stack gv">
+      <h3 className="ih"><Icon n="ticket" s={18} /> Offers and vouchers</h3>
+      {offer ? (
+        <div className="applied">
+          <span><Icon n="check" s={16} /> <b>{offer.code}</b> {T.disc ? <>applied · you save {fmt(T.disc)}</> : <>added · add {fmt(offer.min - T.sub)} more to use it</>}</span>
+          <button className="lnk" onClick={removeCoupon}>Remove</button>
+        </div>
+      ) : (
+        <div className="cpn">
+          <input placeholder="Have a code? Enter it here" value={S.cpIn} onChange={(e) => set('cpIn', e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && applyCoupon(S.cpIn)} aria-label="Coupon code" autoCapitalize="characters" />
+          <button className="b" onClick={() => applyCoupon(S.cpIn)}>Apply</button>
+        </div>
+      )}
+      <div className="vl">
+        {list.map((o) => {
+          const on = offer && offer.code === o.code;
+          const short = T.sub < o.min;
+          return (
+            <Ticket
+              key={o.code}
+              o={o}
+              mine={o.mine}
+              action={
+                on ? (
+                  <span className="tag ok">Applied</span>
+                ) : (
+                  <button className="b g" onClick={() => applyCoupon(o.code)}>{short ? 'Add ₹' + (o.min - T.sub) + ' more' : 'Apply'}</button>
+                )
+              }
+            />
+          );
+        })}
+      </div>
+      <div className="pts">
+        <div>
+          <b>Use reward points</b>
+          <div className="mut">
+            {wallet.points ? `You have ${wallet.points} points · 1 point = ₹${rw.pointValue}` : 'No points yet. Earn them on your first order.'}
+            {wallet.points && T.cap ? ` · up to ${fmt(T.cap * rw.pointValue)} on this bill` : ''}
+          </div>
+          {!!S.pts && T.pts > 0 && <div className="pts-on">Using {T.pts} points · saving {fmt(T.pts * rw.pointValue)}</div>}
+        </div>
+        <button role="switch" aria-checked={!!S.pts} aria-label="Use reward points" className={'sw' + (S.pts ? ' on' : '')} disabled={!wallet.points} onClick={() => set('pts', S.pts ? 0 : 1)}><i></i></button>
+      </div>
+    </div>
+  );
+}
+
 export function Cart() {
-  const { R, S, set, go, mi, addQ, T, canOrder, bk, payNow, busy } = useApp();
+  const { R, S, set, go, mi, addQ, T, canOrder, bk, payNow, busy, cfg } = useApp();
   const ids = Object.keys(S.cart);
   if (!ids.length)
     return (
@@ -413,7 +585,7 @@ export function Cart() {
   return (
     <>
       <DesktopNav />
-      <TopBar title="Your bill" back="menu" sub={canOrder ? `${R.n} · Table ${bk.tbl}` : ''} />
+      <TopBar wide title="Your bill" back="menu" sub={canOrder ? `${R.n} · Table ${bk.tbl}` : ''} />
       <div className="wrap pg">
         {!canOrder && <div className="lock">Reach the restaurant first. Ordering opens after you tap “I’ve reached” on Home.</div>}
         <div className="cg">
@@ -433,9 +605,10 @@ export function Cart() {
           <div className="card stack gb">
             <h3>Bill details</h3>
             <input placeholder="Special instructions (less spicy, no onion)" value={S.note} onChange={(e) => set('note', e.target.value)} aria-label="Special instructions" maxLength={200} />
-            <input placeholder="Coupon code (try WELCOME10)" value={S.cp} onChange={(e) => set('cp', e.target.value)} aria-label="Coupon" />
             <Bill T={T} />
+            <p className="mut earn"><Icon n="gift" s={15} /> You will earn about {Math.floor(T.total / cfg.rewards.earnPer)} points. They are added after you give feedback.</p>
           </div>
+          <Offers />
           <div className="gc">
             <h3 style={{ marginBottom: 8 }}>Payment method</h3>
             <div className="stack">
@@ -460,7 +633,7 @@ export function Cart() {
 
 /* ============================== ORDER TRACKING ============================== */
 export function Paid() {
-  const { order: o, mi, go } = useApp();
+  const { order: o, mi, go, cfg } = useApp();
   useEffect(() => {
     if (!o) go('home');
   }, [o, go]);
@@ -469,7 +642,7 @@ export function Paid() {
   return (
     <>
       <DesktopNav />
-      <TopBar title={o.paid ? 'Payment successful' : 'Order placed'} back="home" sub={`Order ${o.id} · Table ${o.tbl}`} />
+      <TopBar wide title={o.paid ? 'Payment successful' : 'Order placed'} back="home" sub={`Order ${o.id} · Table ${o.tbl}`} />
       <div className="wrap pg">
         <div className="twoc">
           <div className="card">
@@ -487,6 +660,7 @@ export function Paid() {
             <h3>Invoice</h3>
             <Bill T={o.T} />
             <p className="mut" style={{ marginTop: 8 }}>Payment: {{ upi: 'UPI', card: 'Card', cash: 'at the counter after your meal' }[o.pay]}</p>
+            {!o.rev && <div className="rwd"><Icon n="gift" s={18} /><span>Give feedback to get <b>{(o.earn || 0) + cfg.rewards.feedbackPoints} points</b> and a <b>₹{cfg.rewards.feedbackVoucher.value} voucher</b> for your next visit.</span></div>}
           </div>
         </div>
       </div>
@@ -502,7 +676,7 @@ export function Paid() {
 
 /* ============================== FEEDBACK ============================== */
 export function Feedback() {
-  const { S, set, submitFeedback, order, go } = useApp();
+  const { S, set, submitFeedback, order, go, cfg } = useApp();
   useEffect(() => {
     if (!order) go('home');
   }, [order, go]);
@@ -515,6 +689,7 @@ export function Feedback() {
           <h2 className="serif" style={{ fontSize: 30 }}>How was your visit?</h2>
           <div><b>Food</b><Stars value={S.fbf} onChange={(n) => set('fbf', n)} /></div>
           <div><b>Service and ambience</b><Stars value={S.fbr} onChange={(n) => set('fbr', n)} /></div>
+          <div className="rwd"><Icon n="gift" s={18} /><span>Submit to get <b>{((order && order.earn) || 0) + cfg.rewards.feedbackPoints} points</b> and a <b>₹{cfg.rewards.feedbackVoucher.value} voucher</b>.</span></div>
           <textarea rows={3} placeholder="Tell us more (optional)" value={S.fbt} onChange={(e) => set('fbt', e.target.value)} maxLength={500} />
           <button className="b wide" onClick={submitFeedback}>Submit feedback</button>
         </div>
@@ -524,7 +699,7 @@ export function Feedback() {
 }
 
 export function Thanks() {
-  const { user, again } = useApp();
+  const { user, again, S } = useApp();
   const first = (user.name || '').split(' ')[0];
   return (
     <>
@@ -534,6 +709,13 @@ export function Thanks() {
           <div className="lgm" style={{ margin: '0 auto' }}><LogoImg /></div>
           <h1 className="serif">Thank you, {first}!</h1>
           <p className="mut">We hope you loved your meal. Your feedback helps us serve you better.</p>
+          {S.rw && (
+            <div className="rwd big stack">
+              <b>You earned {S.rw.points} reward points</b>
+              <Ticket mine o={{ ...S.rw.voucher }} />
+              <span className="mut">Use the voucher or your points on the bill next time. Find them in Profile.</span>
+            </div>
+          )}
           <div className="hello">Welcome back anytime. Your next table is just a tap away.</div>
           <button className="b wide" onClick={again}>Back to home</button>
         </div>
@@ -544,7 +726,7 @@ export function Thanks() {
 
 /* ============================== PROFILE ============================== */
 export function Profile() {
-  const { user, data, mi, logout } = useApp();
+  const { user, data, mi, logout, wallet, cfg, go } = useApp();
   const my = data.orders;
   return (
     <>
@@ -556,6 +738,15 @@ export function Profile() {
           </div>
           <h3>{user.name}</h3>
           <div className="mut">+91 {user.mobile} · {data.visits || 0} visits</div>
+        </div>
+        <h2 className="sec">Rewards and vouchers</h2>
+        <div className="card stack">
+          <div className="row">
+            <div><div className="mut">Reward points</div><div className="stat">{wallet.points}</div></div>
+            <div className="mut" style={{ textAlign: 'right' }}>Worth {fmt(wallet.points * cfg.rewards.pointValue)}<br />on your next bill</div>
+          </div>
+          {wallet.vouchers.length ? wallet.vouchers.map((v) => <Ticket key={v.code} mine o={v} />) : <p className="mut">No vouchers yet. You get one after you give feedback on an order.</p>}
+          <p className="mut earn"><Icon n="gift" s={15} /> Earn 1 point on every ₹{cfg.rewards.earnPer} and {cfg.rewards.feedbackPoints} bonus points for feedback. Redeem them at billing.</p>
         </div>
         <h2 className="sec">My orders</h2>
         {my.length ? (

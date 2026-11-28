@@ -1,12 +1,39 @@
 // Static restaurant data. Menu items live here; only "sold out" flags are saved in data/db.json.
 export const RESTAURANT = { id: 1, n: 'Dineora', a: 'Vijay Nagar, Indore', h: '8 AM–11 PM', s: 'Active' };
 
-// [table id, seats]
-export const TABLES = [['T1', 2], ['T2', 2], ['T3', 4], ['T4', 4], ['T5', 6], ['T6', 8]];
+// [table id, seats, area]   area: in = Inside hall, out = Garden patio, roof = Rooftop
+export const TABLES = [
+  ['T1', 2, 'in'], ['T2', 2, 'in'], ['T3', 4, 'in'], ['T4', 4, 'in'], ['T5', 6, 'in'], ['T6', 8, 'in'],
+  ['G1', 2, 'out'], ['G2', 4, 'out'], ['G3', 4, 'out'], ['G4', 6, 'out'],
+  ['R1', 2, 'roof'], ['R2', 4, 'roof'], ['R3', 6, 'roof'],
+];
+export const AREAS = [['in', 'Inside hall'], ['out', 'Garden patio'], ['roof', 'Rooftop']];
 
 export const SLOTS = ['12:00', '13:00', '14:00', '19:00', '20:00', '21:00'];
 
 export const DEPOSIT = 100;
+
+// Coupons anyone can use at billing. type: pct = percent off, flat = rupees off.
+// min = minimum bill (subtotal), max = cap on a percent coupon.
+export const OFFERS = [
+  { code: 'WELCOME10', title: '10% off your bill', desc: 'Up to ₹150 off', type: 'pct', value: 10, max: 150, min: 0 },
+  { code: 'FLAT50', title: '₹50 off', desc: 'On orders of ₹400 or more', type: 'flat', value: 50, min: 400 },
+  { code: 'DINE15', title: '15% off', desc: 'On orders of ₹800 or more, up to ₹200', type: 'pct', value: 15, max: 200, min: 800 },
+];
+
+// Dineora Rewards: points are earned on every order and credited after the customer gives feedback.
+//   earnPer          1 point for every ₹10 of the bill
+//   pointValue       1 point = ₹1 off at billing
+//   maxRedeemPct     points can pay at most this % of one bill
+//   feedbackPoints   bonus points for giving feedback
+//   feedbackVoucher  voucher given after feedback (valid for `days` days, one use)
+export const REWARDS = {
+  earnPer: 10,
+  pointValue: 1,
+  maxRedeemPct: 25,
+  feedbackPoints: 50,
+  feedbackVoucher: { type: 'flat', value: 50, min: 300, days: 30 },
+};
 
 // Banner / logo slots. Drop a file with one of these names into images/banners/ (jpg, jpeg, png, webp or avif).
 // Anything you do not add keeps the built-in illustration or default.

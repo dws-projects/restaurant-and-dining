@@ -150,6 +150,28 @@ try {
   assert.equal((await call('POST', '/reservations', cust, { date: d, time: '20:00', guests: 2, table: 'T1' })).body.id, 'BK2002');
   ok('data survives a server restart (db.json), counters continue');
 
+
+  // rewards: points + voucher arrive after feedback, then get used at billing
+  const w1 = (await call('GET', '/state', cust)).body.wallet;
+  assert.equal(w1.points, 37 + 50); // order of ₹375 earns 37 points, plus 50 feedback bonus
+  assert.equal(w1.vouchers.length, 1);
+  assert.match(w1.vouchers[0].code, /^FB[0-9A-F]{6}$/);
+  assert.equal((await call('GET', '/state', login2)).body.wallet.points, 0);
+  const b2 = await call('POST', '/reservations', cust, { date: d, time: '21:00', guests: 2, table: 'G1' });
+  assert.equal(b2.status, 201);
+  await call('PATCH', `/reservations/${b2.body.id}`, cust, { status: 'Arrived' });
+  const big = [{ id: 11, q: 2 }]; // 580
+  assert.equal((await call('POST', '/orders', cust, { items: big, pay: 'upi', coupon: 'NOPE' })).status, 400);
+  assert.equal((await call('POST', '/orders', cust, { items: [{ id: 3, q: 1 }], pay: 'upi', coupon: 'FLAT50' })).status, 400); // below the minimum
+  const o3 = await call('POST', '/orders', cust, { items: big, pay: 'upi', coupon: w1.vouchers[0].code, usePoints: true, bk: b2.body.id });
+  assert.equal(o3.status, 201);
+  const T3 = o3.body.order.T;
+  assert.equal(T3.disc, 50);
+  assert.equal(T3.pts, 87); // all 87 points used (the 25% cap of this bill is 146)
+  assert.equal(T3.total, 530 + 29 + 28 - 87);
+  assert.equal((await call('GET', '/state', cust)).body.wallet.vouchers.length, 0); // voucher used once
+  ok('rewards: points and voucher after feedback, redeemed at billing, voucher single use');
+
   console.log(`\nAll ${steps.length} checks passed.`);
 } catch (e) {
   console.error('\nFAILED:', e.message);

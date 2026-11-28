@@ -17,16 +17,38 @@ export const TD = {
   Completed: 'Served',
 };
 
+
+
+
 export const rating = (m) => (4.2 + ((m.id * 7) % 6) / 10).toFixed(1);
 export const isLive = (b) => !!b && LIVE.includes(b.st);
 
-// Preview of the bill. The server calculates the real one when the order is placed.
-export function calcTotals(sub, coupon) {
-  const disc = String(coupon || '').trim().toUpperCase() === 'WELCOME10' ? Math.round(sub * 0.1) : 0;
+// Preview of the bill. The server calculates the real one when the order is placed (same rules).
+export const discOf = (o, sub) => {
+  if (!o || sub < o.min) return 0;
+  const raw = o.type === 'pct' ? Math.round((sub * o.value) / 100) : o.value;
+  return Math.min(raw, o.max || Infinity, sub);
+};
+
+// Public coupons plus the customer's own unused vouchers
+export const findOffer = (code, offers, wallet) => {
+  const c = String(code || '').trim().toUpperCase();
+  if (!c) return null;
+  return offers.find((o) => o.code === c) || ((wallet && wallet.vouchers) || []).find((v) => v.code === c) || null;
+};
+
+export function calcTotals(sub, offer, points, usePts, rewards) {
+  const disc = discOf(offer, sub);
   const svc = Math.round(sub * 0.05);
   const tax = Math.round((sub - disc + svc) * 0.05);
-  return { sub, disc, svc, tax, del: 0, total: sub - disc + svc + tax, dep: 0 };
+  const gross = sub - disc + svc + tax;
+  const cap = Math.floor((gross * rewards.maxRedeemPct) / 100 / rewards.pointValue);
+  const pts = usePts ? Math.max(0, Math.min(points, cap)) : 0;
+  return { sub, disc, cpn: disc && offer ? offer.code : '', svc, tax, del: 0, pts, cap, total: gross - pts * rewards.pointValue, dep: 0 };
 }
+
+export const offerText = (o) => (o.type === 'pct' ? o.value + '% off' : '₹' + o.value + ' off');
+export const dayLeft = (ts) => Math.max(1, Math.ceil((ts - Date.now()) / 86400000));
 
 // Next 7 days starting from the server's "today"
 export function buildDates(today) {

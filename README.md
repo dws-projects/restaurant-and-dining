@@ -28,6 +28,7 @@ npm run dev       # React on http://localhost:5173, API on http://localhost:5000
 | Role | Login |
 | --- | --- |
 | Customer | any name + any 10-digit mobile, OTP `1234` |
+| Test coupons | `WELCOME10`, `FLAT50` (bill ₹400+), `DINE15` (bill ₹800+) |
 | Admin | `admin@dineora.in` / `admin123` |
 | Kitchen | `kitchen@dineora.in` / `kitchen123` |
 | Front desk | `desk@dineora.in` / `desk123` |
@@ -54,6 +55,14 @@ Put photos in the **`images/`** folder. No code change and no rebuild: copy the 
 - A dish or slot with no photo keeps the built-in illustration, and a broken file falls back to it too.
 
 The complete list of file names and best sizes is in **`images/README.txt`**. To use a different file name for a dish, add `img: 'my-file.jpg'` to that dish in `server/seed.js`. To add or rename dishes, edit the same file.
+
+## New in this version
+
+- **Phone / tablet / desktop layout:** the big empty gap at the bottom is gone, bottom nav is a floating pill on tablets, titles line up with the content, new cart button.
+- **3D table picker:** Inside hall, Garden patio and Rooftop, drag to rotate, pinch to zoom, tap a table. There is also a realistic **Plan** view, and it is used automatically if 3D cannot run. (three.js is loaded from cdnjs, so the device needs internet for 3D.) Table positions are in `client/src/scene3d.js` (`LAYOUT`), table ids, seats and areas are in `server/seed.js`.
+- **Coupons, vouchers and reward points at billing:** coupon list lives in `OFFERS` and the points rules in `REWARDS` in `server/seed.js`.
+  - Points: 1 point per ₹10 of the bill, 1 point = ₹1 off, at most 25% of one bill can be paid with points.
+  - Points and a single-use ₹50 voucher are **credited after the customer gives feedback**, then used at the next billing. Wallet is in Profile.
 
 ## Where your data is
 
