@@ -20,6 +20,7 @@ function Screen() {
     if (nav) cls.push('nv');
     if (nav && cartCount && S.cs !== 'profile') cls.push('cartbar');
     if (user && user.role === 'c' && ['cart', 'paid', 'fb'].includes(S.cs)) cls.push('hasbar');
+    if (user && user.role === 'c' && ['book', 'tables'].includes(S.cs)) cls.push('hasbarm');
     document.body.className = cls.join(' ');
   }, [user, S.cs, cartCount]);
 

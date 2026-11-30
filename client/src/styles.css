@@ -170,7 +170,7 @@ body.nv.cartbar .wrap.pg {
 }
 
 .mut {
-  color: #000;
+  color: var(--mut);
   font-size: 13px
 }
 
@@ -187,15 +187,23 @@ body.nv.cartbar .wrap.pg {
 }
 
 .ctr {
-    text-align: left;
-    display: flex;
-    gap: 19px;
-    margin-bottom: 20px;
+  text-align: center
 }
 
-p.mut {
-    margin-bottom: 0px !important;
-    align-content: center;
+/* booking confirmed: tick + text in one row */
+.okrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px
+}
+
+.okrow .ok-c {
+  flex: none
+}
+
+.okrow p {
+  margin: 0
 }
 
 .card {
@@ -595,7 +603,7 @@ td {
 
 .lgl {
   background: var(--cream);
-  padding: calc(24px + env(safe-area-inset-top, 0px)) 20px 44px;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 20px 70px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -604,7 +612,7 @@ td {
 }
 
 .lgl>img {
-  width: min(400px, 70vw);
+  width: min(240px, 58vw);
   mix-blend-mode: multiply
 }
 
@@ -1135,6 +1143,7 @@ td {
 }
 
 .of {
+  align-items: start;
   display: grid;
   gap: 12px;
   grid-auto-flow: column;
@@ -1244,8 +1253,8 @@ td {
 .ft {
   margin-top: 28px;
   padding: 18px 0 4px;
-  border-top: 1px solid #d3d3d370;
-  color: #000;
+  border-top: 1px solid var(--line);
+  color: var(--mut);
   font-size: 13px;
   text-align: center
 }
@@ -1616,13 +1625,13 @@ td {
   display: flex;
   gap: 6px;
   align-items: center;
-  color: #000;
+  color: var(--mut);
   font-size: 12px;
   margin: 4px 0
 }
 
 .mb p {
-  color:#000;
+  color: var(--mut);
   font-size: 12px;
   line-height: 1.35;
   display: -webkit-box;
@@ -1735,12 +1744,15 @@ td {
 .gs {
   display: flex;
   align-items: center;
-  gap: 18px
+  justify-content: center;
+  gap: 28px;
+  padding: 4px 0
 }
 
 .gs button {
-  width: 44px;
-  height: 44px;
+  flex: none;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   border: 1px solid var(--line);
   background: var(--surf);
@@ -1748,10 +1760,23 @@ td {
   font-size: 22px
 }
 
+.gn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 76px;
+  line-height: 1.1
+}
+
 .gs b {
-  font: 700 34px 'Cormorant Garamond', Georgia, serif;
-  min-width: 34px;
+  font: 700 44px 'Cormorant Garamond', Georgia, serif;
   text-align: center
+}
+
+.gn span {
+  font-size: 15px;
+  color: var(--mut);
+  margin-top: 2px
 }
 
 .sum .bn1 {
@@ -2733,12 +2758,18 @@ td {
   padding-bottom: 0;
 }
 
-/* phone */
+/* body.nv wala padding is rule ko haraata tha, isliye desktop par footer ke neeche bahut jagah thi */
+body.nv .wrap.pg:has(.ft),
+body.nv.cartbar .wrap.pg:has(.ft) {
+  padding-bottom: 0;
+}
+
+/* phone: bottom nav ke peeche footer na chhupe */
 .ft {
-  padding: 18px 0 calc(0px + env(safe-area-inset-bottom, 0px));
+  padding: 18px 0 calc(84px + env(safe-area-inset-bottom, 0px));
 }
 body.cartbar .ft {
-  padding-bottom: calc(128px + env(safe-area-inset-bottom, 0px)); /* cart bar dikh rahi ho to */
+  padding-bottom: calc(142px + env(safe-area-inset-bottom, 0px));
 }
 
 /* tablet (nav pill upar floating hai, isliye thoda zyada) */
@@ -2760,47 +2791,87 @@ body.cartbar .ft {
 }
 
 @media screen and (max-width: 767px){
-  .card.ctr.stack {
+  .row.tctl {
     display: block;
-}
+  }
 
-.row.tctl {
-    display: block;
-}
-
-button.b {
+  button.b {
     width: 100%;
-}
-.bar .wrap {
-    display: block;
-}
-.mut {
-    margin-bottom: 20px;
-}
+  }
 
-.seg.tarea {
+  /* chhote buttons poori width na lein */
+  .cpn .b,
+  .vt2 .b,
+  .row .b,
+  .applied .b {
+    width: auto;
+  }
+
+  .bar .wrap {
+    display: block;
+  }
+
+  .bar .wrap .b {
+    margin-top: 8px;
+  }
+
+  .seg.tarea {
     margin-bottom: 10px;
-}
-.seg.vmode {
+  }
+
+  .seg.vmode {
     margin-bottom: 20px;
-}
-.tkb b {
+  }
+
+  .tkb b {
     font-size: 14px;
+  }
 }
 
+/* voucher ticket: badge + text + button, chhoti screen par button neeche */
 .vt2 {
-    display: block;
-    padding: 30px;
-    margin-top: 30px;
+  flex-wrap: wrap;
+  align-items: center
 }
-.vtr b {
-    margin-top: 30px;
-    align-self: center;
+
+.vtr {
+  flex: 1 1 140px
 }
-.vtr span {
-    align-self: center;
+
+@media (max-width: 480px) {
+  .vt2>.b,
+  .vt2>.tag {
+    flex: 1 1 100%;
+    text-align: center
+  }
 }
-.vtr code {
-    margin-bottom: 10px;
+
+/* coupon box */
+.cpn input {
+  width: auto
 }
+
+/* checkbox / radio ko text input wali styling na mile */
+input[type="checkbox"],
+input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  accent-color: var(--pri)
+}
+
+:root {
+  color-scheme: light dark
+}
+
+:root[data-theme="light"] {
+  color-scheme: light
+}
+
+/* neeche ka fixed bar content ko na dhake (phone) */
+@media (max-width: 999px) {
+  body.hasbar .wrap.pg,
+  body.hasbarm .wrap.pg {
+    padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px))
+  }
 }

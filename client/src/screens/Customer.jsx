@@ -207,9 +207,8 @@ export function Book() {
               <h3>3. How many guests?</h3>
               <div className="gs">
                 <button onClick={() => set('rg', Math.max(1, S.rg - 1))} aria-label="Fewer guests">−</button>
-                <b>{S.rg}</b>
+                <div className="gn"><b>{S.rg}</b><span>{S.rg > 1 ? 'guests' : 'guest'}</span></div>
                 <button onClick={() => set('rg', Math.min(8, S.rg + 1))} aria-label="More guests">+</button>
-                <span className="mut">guests</span>
               </div>
             </div>
           </div>
@@ -477,7 +476,7 @@ export function Ok() {
       <DesktopNav />
       <TopBar title="Booking confirmed" back="home" />
       <div className="wrap n pg">
-        <div className="ctr">
+        <div className="okrow">
           <div className="ok-c">✓</div>
           <p className="mut" style={{ marginBottom: 14 }}>Show this at the restaurant. We will remind you by SMS.</p>
         </div>
